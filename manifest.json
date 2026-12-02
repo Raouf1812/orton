@@ -1,6 +1,6 @@
 {
-  "name": "أورتن · الكاشير",
-  "short_name": "أورتن",
+  "name": "orton",
+  "short_name": "orton",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
