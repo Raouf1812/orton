@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كاشير</title>
+<title>أورتن · الكاشير</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0f19">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,7 +39,7 @@ input:focus{border-color:rgba(249,115,22,.6);box-shadow:0 0 0 3px rgba(249,115,2
 
   <!-- كاشير -->
   <section id="v-cashier" class="view space-y-4">
-    <div class="card p-4 flex items-center justify-between"><div><p class="text-xs text-[color:var(--muted)]">الرصيد الحالي</p><p id="cashBal" class="num font-extrabold text-2xl mt-1"><span id="cashNum"></span></p></div><button onclick="openCash()" class="btn px-4 py-2.5 rounded-xl font-bold text-black" style="background:var(--acc)">شراء / رصيد</button></div>
+    <div class="card p-4 flex items-center justify-between"><div><p class="text-xs text-[color:var(--muted)]">الرصيد الحالي</p><p id="cashBal" class="num font-extrabold text-2xl mt-1"><span id="cashNum"></span></p></div><button onclick="openCash()" class="btn px-4 py-2.5 rounded-xl font-bold text-black" style="background:var(--acc)">الخزنة</button></div>
     <div id="grid" class="grid grid-cols-2 gap-3"></div>
     <div class="card p-4 space-y-3">
       <div class="flex justify-between text-sm text-[color:var(--muted)]"><span>السلة</span><span id="cartCount" class="num">0</span></div>
@@ -99,7 +99,7 @@ input:focus{border-color:rgba(249,115,22,.6);box-shadow:0 0 0 3px rgba(249,115,2
   <!-- إعدادات -->
   <section id="v-settings" class="view hide space-y-4">
     <div class="card p-4 space-y-3">
-      <label class="text-sm text-[color:var(--muted)]">الاسم</label>
+      <label class="text-sm text-[color:var(--muted)]">اسم الجيم</label>
       <input id="gymIn" placeholder="أورتن">
       <div id="usage" class="text-xs text-[color:var(--muted)]"></div>
       <button onclick="saveGym()" class="btn w-full py-2.5 rounded-xl font-bold text-black" style="background:var(--acc)">حفظ الاسم</button>
@@ -314,56 +314,82 @@ function inFilter(x){
   const d=dayOf(x.date), t=today();
   return salesFilter==='today'?d===t:salesFilter==='month'?d.slice(0,7)===t.slice(0,7):d.slice(0,4)===t.slice(0,4);
 }
-function pdfBlob(canvas){
-  return new Promise(res=>canvas.toBlob(b=>{
-    b.arrayBuffer().then(buf=>{
-      const jpeg=new Uint8Array(buf), W=canvas.width, H=canvas.height, pageH=Math.round(595*H/W);
-      const enc=new TextEncoder(), parts=[]; let len=0; const offs=[];
-      const push=v=>{const x=typeof v==='string'?enc.encode(v):v; parts.push(x); len+=x.length;};
-      const obj=(n,body)=>{offs[n]=len; push(`${n} 0 obj\n${body}\nendobj\n`);};
-      push('%PDF-1.4\n');
-      obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
-      obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-      obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-      offs[4]=len; push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`); push(jpeg); push('\nendstream\nendobj\n');
-      const content=`q 595 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
-      obj(5,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
-      const xref=len; let xt='xref\n0 6\n0000000000 65535 f \n';
-      for(let i=1;i<=5;i++) xt+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
-      push(xt+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-      res(new Blob(parts,{type:'application/pdf'}));
-    });
-  },'image/jpeg',0.92));
+async function pdfFromCanvases(cs){
+  const jpgs=[];
+  for(const c of cs){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); jpgs.push(new Uint8Array(await b.arrayBuffer()));}
+  const enc=new TextEncoder(), parts=[]; let len=0; const offs=[];
+  const push=v=>{const x=typeof v==='string'?enc.encode(v):v; parts.push(x); len+=x.length;};
+  const n=cs.length, total=2+3*n;
+  push('%PDF-1.4\n');
+  offs[1]=len; push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offs[2]=len; push(`2 0 obj\n<< /Type /Pages /Kids [${cs.map((_,i)=>`${3+3*i} 0 R`).join(' ')}] /Count ${n} >>\nendobj\n`);
+  cs.forEach((c,i)=>{
+    const p=3+3*i, im=p+1, ct=p+2, jp=jpgs[i], content='q 595 0 0 842 0 0 cm /Im0 Do Q';
+    offs[p]=len; push(`${p} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>\nendobj\n`);
+    offs[im]=len; push(`${im} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jp.length} >>\nstream\n`); push(jp); push('\nendstream\nendobj\n');
+    offs[ct]=len; push(`${ct} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  });
+  const xref=len; let xt=`xref\n0 ${total+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<=total;i++) xt+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(xt+`trailer\n<< /Size ${total+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
 }
 async function exportSalesPdf(){
-  const list=D.sales.filter(inFilter).sort((a,b)=>a.date.localeCompare(b.date));
+  const list=D.sales.filter(inFilter);
   if(!list.length){toast('مفيش مبيعات للتصدير',1600);return}
   toast('جاري تجهيز ملف الـ PDF...',3000);
-  try{await document.fonts.load('24px Tajawal');}catch(e){}
-  const rows=list.map(x=>[new Date(x.date).toLocaleString('en-GB',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}), x.items.map(i=>`${i.name} × ${i.qty}`).join('، '), x.total.toFixed(2)]);
-  const tot=list.reduce((a,x)=>a+x.total,0);
-  const W=1190, rowH=46, H=Math.max(900,330+rows.length*rowH+150);
-  const c=document.createElement('canvas'); c.width=W; c.height=H;
-  const x=c.getContext('2d');
-  x.fillStyle='#ffffff'; x.fillRect(0,0,W,H);
-  x.fillStyle='#111111'; x.font='bold 46px Tajawal, Arial'; x.textAlign='center';
-  x.fillText('ملخص المبيعات',W/2,90);
-  x.font='28px Tajawal, Arial'; x.fillStyle='#666666';
-  x.fillText(salesFilter==='today'?'النهارده '+today():salesFilter==='month'?'الشهر '+today().slice(0,7):'السنة '+today().slice(0,4),W/2,135);
-  const widths=[260,560,240], heads=['التاريخ','الأصناف','الإجمالي'];
-  const left=(W-widths.reduce((a,b)=>a+b,0))/2;
-  const fit=(t,w)=>{let v=String(t); while(x.measureText(v).width>w-16 && v.length>1) v=v.slice(0,-2)+'…'; return v;};
-  const drawRow=(vals,y,head)=>{
-    if(head){x.fillStyle='#f3efe6'; x.fillRect(left,y-30,W-2*left,rowH);}
-    let cx=left;
-    vals.forEach((v,k)=>{x.fillStyle=head?'#111111':'#222222'; x.font=(head?'bold 24px ':'24px ')+'Tajawal, Arial'; x.textAlign='center'; x.fillText(fit(v,widths[k]),cx+widths[k]/2,y); cx+=widths[k];});
-    x.fillStyle='#d6d0c4'; x.fillRect(left,y+rowH-30,W-2*left,1);
+  try{await Promise.all([document.fonts.load('400 24px Cairo'),document.fonts.load('800 24px Cairo')]);}catch(e){}
+  const agg={};
+  list.forEach(s=>s.items.forEach(i=>{const a=agg[i.name]||(agg[i.name]={name:i.name,qty:0,total:0}); a.qty+=i.qty; a.total+=i.price*i.qty;}));
+  const rows=Object.values(agg).sort((a,b)=>b.qty-a.qty||b.total-a.total);
+  const tot=list.reduce((a,x)=>a+x.total,0), pieces=rows.reduce((a,r)=>a+r.qty,0);
+  const W=1240, H=1754, M=80, CW=W-2*M, RH=58, FONT='Cairo, Tajawal, Arial, sans-serif';
+  const fmt=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const LTR=v=>'\u2066'+v+'\u2069';
+  const period=salesFilter==='today'?'النهارده · '+LTR(today()):salesFilter==='month'?'شهر '+LTR(today().slice(0,7)):'سنة '+LTR(today().slice(0,4));
+  const pages=[]; let x, y;
+  const newPage=()=>{
+    const c=document.createElement('canvas'); c.width=W; c.height=H; x=c.getContext('2d');
+    x.fillStyle='#ffffff'; x.fillRect(0,0,W,H); x.direction='rtl'; x.textBaseline='middle';
+    pages.push(c);
   };
-  let y=200; drawRow(heads,y,true); y+=rowH;
-  rows.forEach(r=>{drawRow(r,y,false); y+=rowH;});
-  y+=30; x.fillStyle='#111111'; x.font='bold 28px Tajawal, Arial'; x.textAlign='center';
-  x.fillText('إجمالي المبيعات: '+tot.toFixed(2)+' جنيه',W/2,y);
-  const blob=await pdfBlob(c);
+  const txt=(t,px,xx,yy,al,color,bold)=>{x.font=(bold?'800 ':'400 ')+px+'px '+FONT; x.fillStyle=color; x.textAlign=al; x.fillText(t,xx,yy);};
+  const fit=(t,px,w,bold)=>{x.font=(bold?'800 ':'400 ')+px+'px '+FONT; let v=String(t); while(x.measureText(v).width>w&&v.length>1) v=v.slice(0,-2)+'…'; return v;};
+  const cols=[{h:'#',w:90,al:'center'},{h:'الصنف',w:540,al:'right'},{h:'العدد',w:210,al:'center'},{h:'الإجمالي',w:240,al:'center'}];
+  const cell=(ci,t,yy,color,bold,px)=>{
+    let xr=W-M; for(let k=0;k<ci;k++) xr-=cols[k].w;
+    const c=cols[ci], xl=xr-c.w, p=px||26;
+    if(c.al==='right') txt(fit(t,p,c.w-40,bold),p,xr-20,yy,'right',color,bold);
+    else txt(String(t),p,xl+c.w/2,yy,'center',color,bold);
+  };
+  const headRow=yy=>{x.fillStyle='#1b2236'; x.fillRect(M,yy,CW,RH); cols.forEach((c,i)=>cell(i,c.h,yy+RH/2,'#ffffff',true,26));};
+
+  // ---- الصفحة الأولى: الهيدر ----
+  newPage();
+  const logo=$('gymLogo');
+  if(logo&&logo.complete&&logo.naturalWidth) x.drawImage(logo,W-M-110,70,110,110);
+  txt(D.gym||'أورتن',52,W-M-135,105,'right','#111111',true);
+  txt('تقرير المبيعات',30,W-M-135,160,'right','#c2570c',true);
+  txt(period,30,M,105,'left','#111111',true);
+  txt('تاريخ الطباعة: '+LTR(new Date().toLocaleString('en-GB',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})),22,M,155,'left','#777777',false);
+  x.fillStyle='#f97316'; x.fillRect(M,205,CW,5);
+  // ---- الجدول ----
+  y=250; headRow(y); y+=RH;
+  const bottom=H-90;
+  rows.forEach((r,i)=>{
+    if(y+RH>bottom){newPage(); y=100; headRow(y); y+=RH;}
+    if(i%2===1){x.fillStyle='#f7f5f0'; x.fillRect(M,y,CW,RH);}
+    const m=y+RH/2;
+    cell(0,String(i+1),m,'#888888',false,24); cell(1,r.name,m,'#1a1a1a',true,26); cell(2,String(r.qty),m,'#1a1a1a',false,26); cell(3,fmt(r.total),m,'#1a1a1a',true,26);
+    x.fillStyle='#e5e0d6'; x.fillRect(M,y+RH-1,CW,1);
+    y+=RH;
+  });
+  // ---- صف الإجمالي ----
+  if(y+RH+10>bottom){newPage(); y=100;}
+  y+=6; x.fillStyle='#fff3e8'; x.fillRect(M,y,CW,RH+8); x.fillStyle='#f97316'; x.fillRect(M,y,CW,3);
+  const tm=y+(RH+8)/2+1;
+  cell(1,'الإجمالي',tm,'#111111',true,28); cell(2,String(pieces),tm,'#111111',true,28); cell(3,fmt(tot)+' جنيه',tm,'#c2570c',true,26);
+  const blob=await pdfFromCanvases(pages);
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orten-sales-'+salesFilter+'-'+today()+'.pdf';
   document.body.appendChild(a); a.click(); a.remove();
   toast('تم تحميل ملف الـ PDF ✓',2200);
