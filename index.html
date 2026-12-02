@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#020617">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("orton_theme")==="light"?"light":"dark"}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -47,7 +50,8 @@ nav#bar [data-tab]{flex:1;display:flex;flex-direction:column;align-items:center;
 nav#bar [data-tab] span{font-size:19px;line-height:1}
 .nav-on{color:var(--acc)!important;font-weight:700}
 .nav-on::after{content:"";position:absolute;bottom:-9px;width:4px;height:4px;border-radius:50%;background:var(--acc)}
-#plus{flex:none;width:58px;height:58px;margin-top:-34px;border-radius:50%;background:var(--acc);color:#111;font-size:30px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(250,204,21,.14),0 0 28px rgba(250,204,21,.5)}
+/* الفلتر النشط */
+#v-sales [data-f].font-bold{background:var(--acc);color:#111;border-color:var(--acc);box-shadow:0 6px 18px -6px rgba(250,204,21,.6)}
 /* حواف المنتجات */
 #grid .card{border-color:rgba(250,204,21,.45);background:radial-gradient(120% 90% at 100% 0,rgba(250,204,21,.16),transparent 60%),linear-gradient(135deg,#0e1528,#0a1020 65%,#17140a);box-shadow:0 0 22px -6px rgba(250,204,21,.3),inset 0 1px 0 rgba(255,235,160,.18)}
 html[data-theme=light] #grid .card{border-color:rgba(202,138,4,.55);background:radial-gradient(120% 90% at 100% 0,rgba(250,204,21,.28),transparent 62%),linear-gradient(135deg,#fffdf2,#fff6d6);box-shadow:0 8px 22px -10px rgba(202,138,4,.45),inset 0 1px 0 #fff}
@@ -68,7 +72,6 @@ html[data-theme=light] #cashBal{color:#8a5a00}
 html[data-theme=light] #v-cashier>.card:first-child{border-color:rgba(202,138,4,.55);background:repeating-linear-gradient(115deg,rgba(255,255,255,.35) 0 1px,transparent 1px 8px),radial-gradient(120% 150% at 100% 0,rgba(250,204,21,.5),transparent 60%),linear-gradient(135deg,#fffdf2,#fff3c4);box-shadow:0 10px 30px -10px rgba(202,138,4,.45),inset 0 1px 0 #fff}
 html[data-theme=light] #v-cashier>.card:first-child::after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent)}
 html[data-theme=light] nav#bar{box-shadow:0 -8px 26px -12px rgba(15,23,42,.25)}
-html[data-theme=light] #plus{box-shadow:0 0 0 6px rgba(250,204,21,.22),0 8px 22px rgba(202,138,4,.4)}
 html[data-theme=light] #cashM,html[data-theme=light] #cfm,html[data-theme=light] #saleM{background:rgba(15,23,42,.45)}
 html[data-theme=light] #toast{background:#fff!important;color:#0f172a;border-color:rgba(202,138,4,.45)}
 html[data-theme=light] #gymLogo{box-shadow:0 0 0 2px rgba(202,138,4,.5)}
@@ -163,7 +166,6 @@ html[data-theme=light] #gymLogo{box-shadow:0 0 0 2px rgba(202,138,4,.5)}
 <nav id="bar">
   <button data-tab="cashier" onclick="go('cashier')" class="btn"><span>🛒</span>الكاشير</button>
   <button data-tab="products" onclick="go('products')" class="btn"><span>📦</span>المنتجات</button>
-  <button id="plus" onclick="openCash()" class="btn" aria-label="الخزنة">+</button>
   <button data-tab="sales" onclick="go('sales')" class="btn"><span>🧾</span>المبيعات</button>
   <button data-tab="reports" onclick="go('reports')" class="btn"><span>📊</span>التقارير</button>
 </nav>
