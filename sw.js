@@ -1,4 +1,4 @@
-const CACHE = 'orton-v47';
+const CACHE = 'orton-v51';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 const TAILWIND = 'https://cdn.tailwindcss.com/3.4.17';
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap';

@@ -137,7 +137,10 @@ html[data-theme=light] #gymLogo{box-shadow:0 0 0 2px rgba(202,138,4,.5)}
       <div class="card p-4"><p class="text-xs text-[color:var(--muted)]">مبيعات النهارده <span id="dToday" class="num"></span></p><p id="rToday" class="num font-extrabold text-lg mt-1"></p></div>
       <div class="card p-4"><p class="text-xs text-[color:var(--muted)]">مبيعات الشهر <span id="dMonth" class="num"></span></p><p id="rMonth" class="num font-extrabold text-lg mt-1"></p></div>
     </div>
-    <div class="card p-4"><h3 class="font-bold mb-3">المشتريات</h3><div id="purList"></div></div>
+    <div class="card p-4 space-y-3">
+      <h3 class="font-bold">المصروفات</h3>
+      <div id="purList" class="space-y-2"></div>
+    </div>
     <div class="card p-4"><div class="flex items-center justify-between mb-3"><h3 class="font-bold">أكتر المنتجات مبيعاً</h3>
       <div class="flex gap-1 p-1 rounded-xl text-xs" style="background:#0d1322;border:1px solid var(--line)">
         <button data-tp="month" onclick="topPeriod='month';renderReports()" class="btn px-3 py-1.5 rounded-lg font-bold">الشهر</button>
@@ -172,13 +175,13 @@ html[data-theme=light] #gymLogo{box-shadow:0 0 0 2px rgba(202,138,4,.5)}
 
 <div id="cashM" class="hide fixed inset-0 bg-black/70 z-[55] flex items-end sm:items-center justify-center p-4"><div class="card p-5 w-full max-w-md space-y-4">
   <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl" style="background:#0d1322;border:1px solid var(--line)">
-    <button type="button" data-k="buy" onclick="setKind('buy')" class="btn py-2.5 rounded-xl text-sm font-bold">تسجيل شراء</button>
+    <button type="button" data-k="buy" onclick="setKind('buy')" class="btn py-2.5 rounded-xl text-sm font-bold">تسجيل مصروف</button>
     <button type="button" data-k="set" onclick="setKind('set')" class="btn py-2.5 rounded-xl text-sm font-bold">تعيين الرصيد</button>
   </div>
   <input type="hidden" id="cKind" value="buy">
   <div id="cSetBox"><label class="text-xs text-[color:var(--muted)] block text-center">الرصيد اللي معايا دلوقتي</label><input id="cSet" type="number" min="0" step="0.5" class="num text-center text-3xl font-medium bg-transparent border-0 p-0 mt-1" placeholder="0"></div>
   <div id="cBuyBox" class="space-y-3">
-    <div><label class="text-xs text-[color:var(--muted)] block text-center">وصف الشراء</label><input id="cTitle" class="text-center text-xl bg-transparent border-0 border-b border-white/10 rounded-none px-0 py-2 mt-1"></div>
+    <div><label class="text-xs text-[color:var(--muted)] block text-center">وصف المصروف</label><input id="cTitle" class="text-center text-xl bg-transparent border-0 border-b border-white/10 rounded-none px-0 py-2 mt-1"></div>
     <div class="grid grid-cols-2 gap-3">
       <div><label class="text-xs text-[color:var(--muted)] block text-center">المبلغ</label><input id="cAmt" type="number" min="0" step="0.5" class="num text-center text-2xl font-medium bg-transparent border-0 p-0 mt-1" placeholder="0"></div>
       <div><label class="text-xs text-[color:var(--muted)] block text-center">الكمية</label><input id="cQty" type="number" min="0" step="1" value="0" class="num text-center text-2xl font-medium bg-transparent border-0 p-0 mt-1"></div>
@@ -199,7 +202,7 @@ html[data-theme=light] #gymLogo{box-shadow:0 0 0 2px rgba(202,138,4,.5)}
 <script>
 const KEY='orton_v1', OLD_KEY='orten_v1';
 let D={gym:'Orton',products:[],sales:[]};
-let topPeriod='month', cart={}, salesFilter='today', editP=null, tab='cashier';
+let topPeriod='month', cart={}, salesFilter='today', expFilter='month', editP=null, tab='cashier';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' جنيه';
@@ -283,7 +286,7 @@ async function saveCash(){
     D.cash={amount:v,date:new Date().toISOString()};
   } else {
     const title=$('cTitle').value.trim(), amount=parseFloat($('cAmt').value), qty=Math.max(0,parseInt($('cQty').value)||0), pid=$('cProd').value;
-    if(!title){toast('اكتب وصف الشراء',1600);return}
+    if(!title){toast('اكتب وصف المصروف',1600);return}
     if(!(amount>0)){toast('أدخل مبلغ صحيح',1600);return}
     D.purchases=D.purchases||[];
     const pur={id:uid(),date:new Date().toISOString(),title,amount};
@@ -293,15 +296,16 @@ async function saveCash(){
   if(await save()){closeCash(); toast('تم الحفظ ✓',1400); render();}
 }
 async function delPurchase(id){
-  if(!(await askConfirm('حذف الشراء؟ الكمية هتترجع للمخزون لو كانت متسجلة.'))) return;
+  if(!(await askConfirm('حذف المصروف؟ الكمية هتترجع للمخزون لو كانت متسجلة.'))) return;
   const p=(D.purchases||[]).find(x=>x.id===id); if(!p) return;
   if(p.productId){const pr=D.products.find(x=>x.id===p.productId); if(pr) pr.stock=Math.max(0,pr.stock-(p.qty||0));}
   D.purchases=D.purchases.filter(x=>x.id!==id);
   if(await save()) render();
 }
+function setExp(k){expFilter=k; renderPurchases();}
 function renderPurchases(){
-  const list=[...(D.purchases||[])].reverse();
-  $('purList').innerHTML=list.length?list.map(p=>`<div class="flex items-center gap-2 py-2 border-b border-[color:var(--line)]"><div class="flex-1 min-w-0"><p class="font-bold truncate">${esc(p.title)}</p><p class="text-xs text-[color:var(--muted)]">${fmtDT(new Date(p.date))}${p.qty?` · ${p.qty} قطعة`:''}</p></div><span class="num text-[color:var(--bad)]">−${money(p.amount)}</span><button onclick="delPurchase('${p.id}')" class="btn text-xs text-[color:var(--bad)]">حذف</button></div>`).join(''):`<p class="text-center text-[color:var(--muted)] py-4">مفيش مشتريات</p>`;
+  const list=[...(D.purchases||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  $('purList').innerHTML=list.length?list.map(p=>`<div class="flex items-center gap-3 p-3 rounded-2xl border border-[color:var(--line)]"><div class="flex-1 min-w-0"><p class="font-bold truncate">${esc(p.title)}</p><p class="text-xs text-[color:var(--muted)] mt-0.5 text-right"><span class="num">${fmtDT(new Date(p.date))}</span></p></div><div class="flex flex-col items-end gap-1 shrink-0"><span class="num font-bold text-[color:var(--bad)]">${money(p.amount)}</span><button onclick="delPurchase('${p.id}')" class="btn text-xs px-3 py-0.5 rounded-full border border-white/20 text-[color:var(--muted)]">حذف</button></div></div>`).join(''):`<p class="text-center text-[color:var(--muted)] py-6">مفيش مصروفات في الفترة دي</p>`;
 }
 function toast(msg,ms){$('toast')?.remove();const d=document.createElement('div');d.id='toast';d.className='card px-4 py-3 text-sm font-bold';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:112px;z-index:90;white-space:nowrap';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),ms||2000);}
 
@@ -384,10 +388,8 @@ async function saveProduct(){
   else D.products.push({id:uid(),name,price,stock,...(pendImg?{img:pendImg}:{})});
   if(await save()){resetProdForm();toast('تم الحفظ ✓',1400);renderProducts();}
 }
-function inFilter(x){
-  const d=dayOf(x.date), t=today();
-  return salesFilter==='today'?d===t:salesFilter==='month'?d.slice(0,7)===t.slice(0,7):d.slice(0,4)===t.slice(0,4);
-}
+function inPeriod(iso,k){const d=dayOf(iso), t=today(); return k==='today'?d===t:k==='month'?d.slice(0,7)===t.slice(0,7):d.slice(0,4)===t.slice(0,4);}
+function inFilter(x){return inPeriod(x.date,salesFilter);}
 async function pdfFromCanvases(cs){
   const jpgs=[];
   for(const c of cs){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92)); jpgs.push(new Uint8Array(await b.arrayBuffer()));}
@@ -408,9 +410,11 @@ async function pdfFromCanvases(cs){
   push(xt+`trailer\n<< /Size ${total+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
-async function exportSalesPdf(){
-  const list=D.sales.filter(inFilter);
-  if(!list.length){toast('مفيش مبيعات للتصدير',1600);return}
+async function exportSalesPdf(fk){
+  fk=(fk==='today'||fk==='month'||fk==='year')?fk:salesFilter;
+  const list=D.sales.filter(x=>inPeriod(x.date,fk));
+  const exps=(D.purchases||[]).filter(p=>inPeriod(p.date,fk)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!list.length&&!exps.length){toast('مفيش بيانات للتصدير',1600);return}
   toast('جاري تجهيز ملف الـ PDF...',3000);
   try{await Promise.all([document.fonts.load('400 24px Cairo'),document.fonts.load('800 24px Cairo')]);}catch(e){}
   const agg={};
@@ -420,7 +424,7 @@ async function exportSalesPdf(){
   const W=1240, H=1754, M=80, CW=W-2*M, RH=58, FONT='Cairo, Tajawal, Arial, sans-serif';
   const fmt=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const LTR=v=>'\u2066'+v+'\u2069';
-  const period=salesFilter==='today'?'النهارده · '+LTR(today()):salesFilter==='month'?'شهر '+LTR(today().slice(0,7)):'سنة '+LTR(today().slice(0,4));
+  const period=fk==='today'?'النهارده · '+LTR(today()):fk==='month'?'شهر '+LTR(today().slice(0,7)):'سنة '+LTR(today().slice(0,4));
   const pages=[]; let x, y;
   const newPage=()=>{
     const c=document.createElement('canvas'); c.width=W; c.height=H; x=c.getContext('2d');
@@ -429,7 +433,7 @@ async function exportSalesPdf(){
   };
   const txt=(t,px,xx,yy,al,color,bold)=>{x.font=(bold?'800 ':'400 ')+px+'px '+FONT; x.fillStyle=color; x.textAlign=al; x.fillText(t,xx,yy);};
   const fit=(t,px,w,bold)=>{x.font=(bold?'800 ':'400 ')+px+'px '+FONT; let v=String(t); while(x.measureText(v).width>w&&v.length>1) v=v.slice(0,-2)+'…'; return v;};
-  const cols=[{h:'#',w:90,al:'center'},{h:'الصنف',w:540,al:'right'},{h:'العدد',w:210,al:'center'},{h:'الإجمالي',w:240,al:'center'}];
+  let cols=[{h:'#',w:90,al:'center'},{h:'الصنف',w:540,al:'right'},{h:'العدد',w:210,al:'center'},{h:'الإجمالي',w:240,al:'center'}];
   const cell=(ci,t,yy,color,bold,px)=>{
     let xr=W-M; for(let k=0;k<ci;k++) xr-=cols[k].w;
     const c=cols[ci], xl=xr-c.w, p=px||26;
@@ -443,7 +447,7 @@ async function exportSalesPdf(){
   const logo=$('gymLogo');
   if(logo&&logo.complete&&logo.naturalWidth) x.drawImage(logo,W-M-110,70,110,110);
   txt(D.gym||'Orton',52,W-M-135,105,'right','#111111',true);
-  txt('تقرير المبيعات',30,W-M-135,160,'right','#c2570c',true);
+  txt('تقرير المبيعات والمصروفات',30,W-M-135,160,'right','#c2570c',true);
   txt(period,30,M,105,'left','#111111',true);
   txt('تاريخ الطباعة: '+LTR(fmtDT(new Date())),22,M,155,'left','#777777',false);
   x.fillStyle='#f97316'; x.fillRect(M,205,CW,5);
@@ -463,8 +467,19 @@ async function exportSalesPdf(){
   y+=6; x.fillStyle='#fff3e8'; x.fillRect(M,y,CW,RH+8); x.fillStyle='#f97316'; x.fillRect(M,y,CW,3);
   const tm=y+(RH+8)/2+1;
   cell(1,'الإجمالي',tm,'#111111',true,28); cell(2,String(pieces),tm,'#111111',true,28); cell(3,fmt(tot)+' جنيه',tm,'#c2570c',true,26);
+
+  const etot=exps.reduce((a,p)=>a+p.amount,0), net=tot-etot;
+  y+=RH+8;
+  // ---- الملخص ----
+  y+=40; if(y+RH*3+30>bottom){newPage(); y=100;}
+  x.fillStyle='#f4f4f5'; x.fillRect(M,y,CW,RH*3+24); x.fillStyle='#f97316'; x.fillRect(M,y,CW,3);
+  [['المبيعات',fmt(tot)+' جنيه','#111111',false],['المصروفات',fmt(etot)+' جنيه','#be123c',false],['الإجمالي',(net<0?'−':'')+fmt(Math.abs(net))+' جنيه',net<0?'#be123c':'#15803d',true]].forEach((r,i)=>{
+    const ry=y+12+RH*i+RH/2;
+    txt(r[0],28,W-M-30,ry,'right','#111111',r[3]); txt(r[1],28,M+30,ry,'left',r[2],true);
+    if(i<2){x.fillStyle='#e0e0e0'; x.fillRect(M+20,y+12+RH*(i+1),CW-40,1);}
+  });
   const blob=await pdfFromCanvases(pages);
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orton-sales-'+salesFilter+'-'+today()+'.pdf';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orton-report-'+fk+'-'+today()+'.pdf';
   document.body.appendChild(a); a.click(); a.remove();
   toast('تم تحميل ملف الـ PDF ✓',2200);
 }
