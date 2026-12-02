@@ -1,6 +1,6 @@
 {
-  "name": "orton",
-  "short_name": "orton",
+  "name": "Orton",
+  "short_name": "Orton",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

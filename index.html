@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>أورتن · الكاشير</title>
+<title>Orton · الكاشير</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b0f19">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -100,7 +100,7 @@ input:focus{border-color:rgba(249,115,22,.6);box-shadow:0 0 0 3px rgba(249,115,2
   <section id="v-settings" class="view hide space-y-4">
     <div class="card p-4 space-y-3">
       <label class="text-sm text-[color:var(--muted)]">الاسم</label>
-      <input id="gymIn" placeholder="orton">
+      <input id="gymIn" placeholder="Orton">
       <div id="usage" class="text-xs text-[color:var(--muted)]"></div>
       <button onclick="saveGym()" class="btn w-full py-2.5 rounded-xl font-bold text-black" style="background:var(--acc)">حفظ الاسم</button>
     </div>
@@ -139,14 +139,14 @@ input:focus{border-color:rgba(249,115,22,.6);box-shadow:0 0 0 3px rgba(249,115,2
 </div></div>
 <div id="cfm" class="hide fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4"><div class="card p-5 w-full max-w-xs space-y-4"><p id="cfmMsg" class="font-bold text-center"></p><div class="flex gap-2"><button id="cfmYes" class="btn flex-1 py-2.5 rounded-xl font-bold text-black" style="background:var(--bad)">تأكيد</button><button id="cfmNo" class="btn flex-1 py-2.5 rounded-xl card">إلغاء</button></div></div></div>
 <script>
-const KEY='orten_v1';
+const KEY='orton_v1', OLD_KEY='orten_v1';
 let D={gym:'Orton',products:[],sales:[]};
 let topPeriod='month', cart={}, salesFilter='today', editP=null, tab='cashier';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' جنيه';
 let DB=null;
-const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('orten',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const openDB=(name='orton')=>new Promise((res,rej)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbPut(){
   DB=DB||await openDB();
   return new Promise((res,rej)=>{const tx=DB.transaction('kv','readwrite');tx.objectStore('kv').put(JSON.stringify(D),'state');tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});
@@ -155,18 +155,33 @@ async function save(){
   if(window._ro){toast('البيانات مش مفتوحة، التعديل متوقف',2600);return false}
   try{await idbPut();return true}catch(e){toast('فشل الحفظ: مساحة الجهاز ممتلئة أو المتصفح منعها',2800);return false}
 }
+async function readLegacyDB(){
+  try{
+    const db=await openDB('orten');
+    const v=await new Promise((res,rej)=>{const r=db.transaction('kv').objectStore('kv').get('state');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+    db.close();
+    if(!v) indexedDB.deleteDatabase('orten');
+    return v||null;
+  }catch(e){return null}
+}
+const fixGym=()=>{if(!D.gym||D.gym==='أورتن'||D.gym.toLowerCase()==='orton'||D.gym.toLowerCase()==='orten')D.gym='Orton'};
 async function loadState(){
   try{
     DB=await openDB();
     const v=await new Promise((res,rej)=>{const r=DB.transaction('kv').objectStore('kv').get('state');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-    if(v){D=Object.assign({gym:'أورتن',products:[],sales:[]},JSON.parse(v));return}
+    if(v){D=Object.assign({gym:'Orton',products:[],sales:[]},JSON.parse(v));fixGym();return}
+    // ترحيل البيانات من قاعدة البيانات القديمة (orten) لو موجودة
+    const legacy=await readLegacyDB();
+    if(legacy){D=Object.assign({gym:'Orton',products:[],sales:[]},JSON.parse(legacy));fixGym();await save();return}
   }catch(e){window._ro=true;toast('البيانات مش مفتوحة، التعديل متوقف',3000);return}
-  const old=localStorage.getItem(KEY);
-  if(old){D=JSON.parse(old); await save();}
+  const old=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY);
+  if(old){D=JSON.parse(old);fixGym();await save();}
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const today=()=>new Date().toISOString().slice(0,10);
-const dayOf=iso=>new Date(iso).toISOString().slice(0,10);
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const today=()=>ymd(new Date());
+const dayOf=iso=>ymd(new Date(iso));
 function askConfirm(msg){return new Promise(res=>{$('cfmMsg').textContent=msg;$('cfm').classList.remove('hide');const done=v=>{$('cfm').classList.add('hide');$('cfmYes').onclick=null;$('cfmNo').onclick=null;res(v)};$('cfmYes').onclick=()=>done(true);$('cfmNo').onclick=()=>done(false);});}
 function animCash(to){
   const num=$('cashNum'), box=$('cashBal');
@@ -254,7 +269,7 @@ function shrink(file,cb){
 $('pImg').addEventListener('change',e=>{const f=e.target.files[0]; if(!f) return; shrink(f,url=>{pendImg=url; $('pPrev').innerHTML=`<img src="${url}" class="w-16 h-16 rounded-xl object-contain bg-[#0e1424]">`;}); e.target.value='';});
 function clearImg(){pendImg=''; $('pPrev').innerHTML=''; $('pImg').value='';}
 function renderCashier(){
-  $('gymName').textContent=D.gym||'أورتن';
+  $('gymName').textContent=D.gym||'Orton';
   animCash(balance());
   $('grid').innerHTML=D.products.length?D.products.map(p=>{
     const out=p.stock<=0, low=p.stock>0&&p.stock<=3, inCart=cart[p.id]||0;
@@ -368,7 +383,7 @@ async function exportSalesPdf(){
   newPage();
   const logo=$('gymLogo');
   if(logo&&logo.complete&&logo.naturalWidth) x.drawImage(logo,W-M-110,70,110,110);
-  txt(D.gym||'أورتن',52,W-M-135,105,'right','#111111',true);
+  txt(D.gym||'Orton',52,W-M-135,105,'right','#111111',true);
   txt('تقرير المبيعات',30,W-M-135,160,'right','#c2570c',true);
   txt(period,30,M,105,'left','#111111',true);
   txt('تاريخ الطباعة: '+LTR(new Date().toLocaleString('en-GB',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})),22,M,155,'left','#777777',false);
@@ -390,7 +405,7 @@ async function exportSalesPdf(){
   const tm=y+(RH+8)/2+1;
   cell(1,'الإجمالي',tm,'#111111',true,28); cell(2,String(pieces),tm,'#111111',true,28); cell(3,fmt(tot)+' جنيه',tm,'#c2570c',true,26);
   const blob=await pdfFromCanvases(pages);
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orten-sales-'+salesFilter+'-'+today()+'.pdf';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orton-sales-'+salesFilter+'-'+today()+'.pdf';
   document.body.appendChild(a); a.click(); a.remove();
   toast('تم تحميل ملف الـ PDF ✓',2200);
 }
@@ -430,9 +445,9 @@ function renderReports(){
 }
 
 // ----- إعدادات -----
-async function saveGym(){D.gym=$('gymIn').value.trim()||'أورتن'; if(await save()){toast('تم الحفظ ✓',1400); renderCashier();}}
-function exportData(){const b=new Blob([JSON.stringify({app:'orten',version:1,...D},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='orten-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('تم التصدير ✓',1800);}
-$('impIn').addEventListener('change',e=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=async()=>{try{const d=JSON.parse(r.result); if(!Array.isArray(d.products)||!Array.isArray(d.sales)) throw 0; D={gym:d.gym||'أورتن',products:d.products,sales:d.sales,cash:d.cash,purchases:d.purchases||[]}; if(await save()){toast('تم الاستيراد ✓',1800); go(tab);} }catch(x){toast('ملف غير صالح',1800)} e.target.value='';}; r.readAsText(f);});
+async function saveGym(){D.gym=$('gymIn').value.trim()||'Orton'; if(await save()){toast('تم الحفظ ✓',1400); renderCashier();}}
+function exportData(){const b=new Blob([JSON.stringify({app:'orton',version:1,...D},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='orton-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('تم التصدير ✓',1800);}
+$('impIn').addEventListener('change',e=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=async()=>{try{const d=JSON.parse(r.result); if(!Array.isArray(d.products)||!Array.isArray(d.sales)) throw 0; D={gym:d.gym||'Orton',products:d.products,sales:d.sales,cash:d.cash,purchases:d.purchases||[]}; if(await save()){toast('تم الاستيراد ✓',1800); go(tab);} }catch(x){toast('ملف غير صالح',1800)} e.target.value='';}; r.readAsText(f);});
 async function resetAll(){if(!(await askConfirm('مسح كل المنتجات والمبيعات؟'))) return; D={gym:D.gym,products:[],sales:[]}; cart={}; if(await save()){toast('تم المسح ✓',1800); go('cashier');}}
 
 function fmtBytes(b){
@@ -457,6 +472,9 @@ function render(){
   if(tab==='settings'){$('gymIn').value=D.gym||''; updateUsage();}
 }
 loadState().then(()=>go('cashier'));
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>
